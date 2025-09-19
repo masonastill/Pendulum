@@ -1,0 +1,97 @@
+clear; close all;
+
+npts = 100; 
+%Phase plot with quiver and streamline 
+x = -5:0.5:5; y = -25:2.5:25; %limits for theta and thetadot
+ns = length(x); % assign the dimensions to make a grid
+[X,Y] = meshgrid(x,y);
+thetadotpart = 4*pi^2*sin(X); 
+thetapart = -Y;
+figure
+subplot(1,2,1)
+quiver(X,Y,thetapart,thetadotpart)
+hold on
+a=x(1);b=x(ns); c = x(11);
+xstart = [a,a,a,a,a,a,b,b,b,b,b,b]; 
+ystart=[y(4),y(5),y(6),y(7),y(8),y(9),y(13),y(14),y(15),y(16),y(17),y(18)];
+subplot(1,2,1)
+streamline(X,Y,thetapart,thetadotpart,xstart,ystart);
+hold on
+%integrations
+to = 0;
+tend = 3; %Integrate 3 periods
+dt = (tend - to)/(npts-1);
+tho = 0; thdoto = 0.1; % can vary
+dthdot = 2;% can also vary
+params = zeros(5,1); % pass
+params(1) = dt; %step size
+tval = to:dt:tend; %time vals for integration
+pend = @pendulumeq; % The handle for the physics function
+
+for m = 1:15 % Integrate the pendulum eqation 15 times with different starts
+    thdoto=thdoto+dthdot; %this gives a different starting speed each time
+    if m > 10
+        thdoto = -0.1 -(m-4)*dthdot; %makes some negative
+    end
+    
+    thdotval = zeros(npts); %theta-dot values put into array
+    thval = zeros(npts);%theta values put into array
+       
+    thval(1) = tho;
+    thdotval(1) = thdoto;
+    uin = [thdoto,tho]; %gives starting points
+
+    for j = 1:npts-1 
+        params(2) = tval(j);
+        unew = plmfullrk4(pend,uin,params);
+        thdotval(j+1) = unew(1);
+        thval(j+1)= unew(2);
+        uin = unew;
+    end
+
+%Plot 
+subplot(1,2,1)
+plot(thval,thdotval,'r-')
+title('Phase plot th-dot vs th')
+xlabel('theta')
+ylabel('theta-dot')
+xlim([-5,5]);
+hold on
+%plot the data vs time
+subplot(2,2,2)
+plot(tval,thval)
+ylim([-5, 5]);
+title('solution to pendulum th'' +w^2 sin th = 0')
+xlabel('time')
+ylabel('theta')
+hold on
+subplot(2,2,4)
+plot(tval(1:npts-1),thdotval(1:npts-1))
+title('d theta /dt vs time')
+xlabel('time')
+ylabel('dtheta/dt')
+hold on
+
+end
+
+%function plmfullrk4.m
+function unew = plmfullrk4(func,uold,params)
+  dt=params(1); 
+  t = params(2); 
+  k1=dt*func(t,uold,params);
+  thalf = t+0.5*dt; tfull = t+dt;
+  k2=dt*func(thalf,uold +.5*k1,params);
+  k3=dt*func(thalf,uold+0.5*k2,params);
+  k4=dt*func(tfull,uold+k3,params);
+  unew=uold+(1/3)*(k1/2+k2+k3+k4/2);
+  %params(2) = tfull;
+end
+
+function uout = pendulumeq(t,uin,params)
+dt = params(1);
+x= t; 
+v = uin(1);
+y = uin(2);
+uout(1) = -sin(y)*(4*pi^2);
+uout(2) = v;
+end
